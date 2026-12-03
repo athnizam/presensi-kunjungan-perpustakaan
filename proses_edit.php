@@ -57,7 +57,7 @@ $normalizedInputWaktu = date('Y-m-d\TH:i');
 if ($rawWaktu === '') {
     $formErrors[] = 'Isi tanggal dan jam masuk pengunjung.';
 } else {
-    $dt = DateTime::createFromFormat('Y-m-d\TH:i', $rawWaktu);
+    $dt = parse_datetime_local($rawWaktu);
     if ($dt === null) {
         $formErrors[] = 'Format tanggal dan jam masuk tidak valid.';
     } else {
