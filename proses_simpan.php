@@ -3,15 +3,8 @@ declare(strict_types=1);
 session_start();
 
 require_once __DIR__ . '/koneksi.php';
-require_once __DIR__ . '/security.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: index.php');
-    exit;
-}
-
-if (!csrf_token_valid()) {
-    $_SESSION['form_errors'] = ['Sesi formulir tidak valid atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.'];
     header('Location: index.php');
     exit;
 }
@@ -49,11 +42,9 @@ if ($inputTujuan === '') {
 $waktuSql = date('Y-m-d H:i:s');
 $normalizedInputWaktu = date('Y-m-d\TH:i');
 
-if ($rawWaktu === '') {
-    $formErrors[] = 'Isi tanggal dan jam masuk pengunjung.';
-} else {
-    $dt = parse_datetime_local($rawWaktu);
-    if ($dt === null) {
+if ($rawWaktu !== '') {
+    $dt = DateTime::createFromFormat('Y-m-d\TH:i', $rawWaktu);
+    if ($dt === false) {
         $formErrors[] = 'Format tanggal dan jam masuk tidak valid.';
     } else {
         // Jika mode otomatis, pakai detik saat ini agar urutan entri di menit yang sama tetap akurat
@@ -76,30 +67,16 @@ if (!empty($formErrors)) {
     exit;
 }
 
-try {
-    $stmt = $pdo->prepare(
-        'INSERT INTO kunjungan_perpus (nama_pengunjung, kelas_jabatan, tujuan_kunjungan, waktu_masuk)
-         VALUES (:nama, :kelas, :tujuan, :waktu)'
-    );
-    $stmt->execute([
-        ':nama' => $inputNama,
-        ':kelas' => $inputKelas,
-        ':tujuan' => $inputTujuan,
-        ':waktu' => $waktuSql,
-    ]);
-} catch (PDOException $e) {
-    error_log('Gagal menyimpan kunjungan: ' . $e->getMessage());
-    $_SESSION['form_errors'] = ['Data kunjungan gagal disimpan. Periksa database lalu coba lagi.'];
-    $_SESSION['old_input'] = [
-        'nama_pengunjung' => $inputNama,
-        'kelas_jabatan' => $inputKelas,
-        'tujuan_kunjungan' => $inputTujuan,
-        'waktu_masuk' => $normalizedInputWaktu,
-        'mode_waktu' => $isManualMode ? 'manual' : 'auto',
-    ];
-    header('Location: index.php');
-    exit;
-}
+$stmt = $pdo->prepare(
+    'INSERT INTO kunjungan_perpus (nama_pengunjung, kelas_jabatan, tujuan_kunjungan, waktu_masuk)
+     VALUES (:nama, :kelas, :tujuan, :waktu)'
+);
+$stmt->execute([
+    ':nama'  => $inputNama,
+    ':kelas' => $inputKelas,
+    ':tujuan' => $inputTujuan,
+    ':waktu' => $waktuSql,
+]);
 
 $newId = (int) $pdo->lastInsertId();
 header('Location: index.php?status=tersimpan&highlight=' . $newId);

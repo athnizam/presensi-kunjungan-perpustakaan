@@ -3,8 +3,6 @@ declare(strict_types=1);
 session_start();
 
 require_once __DIR__ . '/koneksi.php';
-require_once __DIR__ . '/security.php';
-$csrfToken = csrf_token();
 
 // Ambil pesan error atau input sebelumnya jika validasi gagal
 $formErrors = $_SESSION['form_errors'] ?? [];
@@ -16,7 +14,6 @@ $editId   = filter_input(INPUT_GET, 'edit', FILTER_VALIDATE_INT);
 $editData = null;
 
 if ($pdo !== null && $editId !== false && $editId !== null && $editId > 0) {
-    try {
     $stmtEdit = $pdo->prepare(
         'SELECT id, nama_pengunjung, kelas_jabatan, tujuan_kunjungan, waktu_masuk
          FROM kunjungan_perpus
@@ -24,10 +21,6 @@ if ($pdo !== null && $editId !== false && $editId !== null && $editId > 0) {
     );
     $stmtEdit->execute([':id' => $editId]);
     $editData = $stmtEdit->fetch() ?: null;
-    } catch (PDOException $e) {
-        error_log('Gagal mengambil data edit: ' . $e->getMessage());
-        $formErrors[] = 'Data kunjungan gagal dimuat. Silakan coba lagi.';
-    }
 
     if ($editData === null && empty($formErrors)) {
         $formErrors[] = 'Data kunjungan yang ingin diubah tidak ditemukan.';
@@ -60,17 +53,12 @@ if (!empty($oldInput)) {
 // Ambil riwayat kunjungan dari waktu masuk terbaru
 $riwayatKunjungan = [];
 if ($pdo !== null) {
-    try {
-        $query = $pdo->query(
-            'SELECT id, nama_pengunjung, kelas_jabatan, tujuan_kunjungan, waktu_masuk
-             FROM kunjungan_perpus
-             ORDER BY waktu_masuk DESC, id DESC'
-        );
-        $riwayatKunjungan = $query->fetchAll();
-    } catch (PDOException $e) {
-        error_log('Gagal mengambil riwayat: ' . $e->getMessage());
-        $formErrors[] = 'Riwayat kunjungan gagal dimuat. Silakan muat ulang halaman.';
-    }
+    $query = $pdo->query(
+        'SELECT id, nama_pengunjung, kelas_jabatan, tujuan_kunjungan, waktu_masuk
+         FROM kunjungan_perpus
+         ORDER BY waktu_masuk DESC, id DESC'
+    );
+    $riwayatKunjungan = $query->fetchAll();
 }
 
 $statusAksi  = (string) ($_GET['status'] ?? '');
@@ -173,8 +161,7 @@ function tanggalHariIniIndonesia(): string
           </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= $isEditMode ? 'proses_edit.php' : 'proses_simpan.php' ?>">
-          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+        <form method="post" action="<?= $isEditMode ? 'proses_edit.php' : 'proses_simpan.php' ?>" novalidate>
           <?php if ($isEditMode): ?>
             <input type="hidden" name="id" value="<?= (int) $editData['id'] ?>">
           <?php endif; ?>
@@ -318,7 +305,6 @@ function tanggalHariIniIndonesia(): string
                           data-nama="<?= htmlspecialchars($baris['nama_pengunjung'], ENT_QUOTES, 'UTF-8') ?>"
                         >
                           <input type="hidden" name="id" value="<?= $barisId ?>">
-                          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                           <button type="submit" class="aksi-hapus">Hapus</button>
                         </form>
                       </div>

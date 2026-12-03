@@ -3,15 +3,8 @@ declare(strict_types=1);
 session_start();
 
 require_once __DIR__ . '/koneksi.php';
-require_once __DIR__ . '/security.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: index.php');
-    exit;
-}
-
-if (!csrf_token_valid()) {
-    $_SESSION['form_errors'] = ['Sesi formulir tidak valid atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.'];
     header('Location: index.php');
     exit;
 }
@@ -57,8 +50,8 @@ $normalizedInputWaktu = date('Y-m-d\TH:i');
 if ($rawWaktu === '') {
     $formErrors[] = 'Isi tanggal dan jam masuk pengunjung.';
 } else {
-    $dt = parse_datetime_local($rawWaktu);
-    if ($dt === null) {
+    $dt = DateTime::createFromFormat('Y-m-d\TH:i', $rawWaktu);
+    if ($dt === false) {
         $formErrors[] = 'Format tanggal dan jam masuk tidak valid.';
     } else {
         $detik = $isManualMode ? '00' : date('s');
@@ -83,45 +76,21 @@ if (!empty($formErrors)) {
     exit;
 }
 
-try {
-    $stmt = $pdo->prepare(
-        'UPDATE kunjungan_perpus
-         SET nama_pengunjung = :nama,
-             kelas_jabatan = :kelas,
-             tujuan_kunjungan = :tujuan,
-             waktu_masuk = :waktu
-         WHERE id = :id'
-    );
-    $stmt->execute([
-        ':nama' => $inputNama,
-        ':kelas' => $inputKelas,
-        ':tujuan' => $inputTujuan,
-        ':waktu' => $waktuSql,
-        ':id' => $id,
-    ]);
-
-    if ($stmt->rowCount() === 0) {
-        $check = $pdo->prepare('SELECT 1 FROM kunjungan_perpus WHERE id = :id');
-        $check->execute([':id' => $id]);
-        if (!$check->fetchColumn()) {
-            $_SESSION['form_errors'] = ['Data kunjungan tidak ditemukan atau sudah dihapus.'];
-            header('Location: index.php');
-            exit;
-        }
-    }
-} catch (PDOException $e) {
-    error_log('Gagal mengubah kunjungan: ' . $e->getMessage());
-    $_SESSION['form_errors'] = ['Perubahan data gagal disimpan. Periksa database lalu coba lagi.'];
-    $_SESSION['old_input'] = [
-        'nama_pengunjung' => $inputNama,
-        'kelas_jabatan' => $inputKelas,
-        'tujuan_kunjungan' => $inputTujuan,
-        'waktu_masuk' => $normalizedInputWaktu,
-        'mode_waktu' => $isManualMode ? 'manual' : 'auto',
-    ];
-    header('Location: index.php?edit=' . $id);
-    exit;
-}
+$stmt = $pdo->prepare(
+    'UPDATE kunjungan_perpus
+     SET nama_pengunjung = :nama,
+         kelas_jabatan = :kelas,
+         tujuan_kunjungan = :tujuan,
+         waktu_masuk = :waktu
+     WHERE id = :id'
+);
+$stmt->execute([
+    ':nama'  => $inputNama,
+    ':kelas' => $inputKelas,
+    ':tujuan' => $inputTujuan,
+    ':waktu' => $waktuSql,
+    ':id'    => $id,
+]);
 
 header('Location: index.php?status=diubah&highlight=' . $id);
 exit;
